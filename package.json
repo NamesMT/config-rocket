@@ -59,6 +59,7 @@
     "test:types": "tsc --noEmit",
     "check": "pnpm lint && pnpm test:types && vitest run --coverage",
     "build": "unbuild",
+    "docs:build": "typedoc src/index.ts --out docs",
     "release": "pnpm dlx changelogen@latest --release --push --publish",
     "prepare": "simple-git-hooks",
     "prepublishOnly": "pnpm run build"
@@ -86,6 +87,7 @@
     "lint-staged": "^16.4.0",
     "simple-git-hooks": "^2.14.0",
     "tsx": "^4.23.16",
+    "typedoc": "^0.28.20",
     "typescript": "^5.9.3",
     "unbuild": "^3.6.1",
     "vitest": "^4.1.12"

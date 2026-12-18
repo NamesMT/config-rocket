@@ -39,3 +39,6 @@ yarn-error.log*
 
 # local netlify folder
 .netlify
+
+# TypeDoc output
+/docs/

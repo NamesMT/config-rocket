@@ -84,7 +84,7 @@ export async function bundleConfigPack(options: bundleConfigPackOptions) {
   return { data, hash }
 }
 
-interface createZipBundleOptions {
+export interface createZipBundleOptions {
   loadedRocketConfig: RocketConfig
   frameDir?: string
   fuelDir?: string
