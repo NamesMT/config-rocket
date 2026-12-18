@@ -92,7 +92,7 @@ describe('bundleConfigPack', () => {
     mockFs.readdir.mockResolvedValue([]) // Default readdir to empty
     mockFs.writeFile.mockResolvedValue(undefined) // Default writeFile to success
     // Mock strToU8 using TextEncoder for simplicity in tests
-    mockFflate.strToU8.mockImplementation(str => new TextEncoder().encode(str))
+    mockFflate.strToU8.mockImplementation(str => Uint8Array.from(new TextEncoder().encode(str)))
     mockBinaryHelpers.zipAsync.mockResolvedValue(new Uint8Array([1, 2, 3]))
     mockBinaryHelpers.addDirectoryToZip.mockResolvedValue(undefined)
   })

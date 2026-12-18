@@ -71,9 +71,9 @@ export const zipCommand = defineCommand({
     const confirmed = force
       ? true
       : await consola.prompt(
-        `Found ${filesList.length} files, do you want to zip them?: ${filesList.join(', ')}`,
-        { type: 'confirm', cancel: 'null' },
-      )
+          `Found ${filesList.length} files, do you want to zip them?: ${filesList.join(', ')}`,
+          { type: 'confirm', cancel: 'null' },
+        )
 
     if (!confirmed)
       return logger.warn('User aborted zipping.')

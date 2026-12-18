@@ -188,10 +188,10 @@ export function defineRocketConfig<RC extends RocketConfig>(config: RC): RC {
 export async function loadRocketConfig(configOrPath: RocketConfig | string) {
   const { config } = typeof configOrPath === 'string'
     ? await loadConfig({
-      name: 'rocket',
-      cwd: dirname(configOrPath),
-      configFile: configOrPath,
-    })
+        name: 'rocket',
+        cwd: dirname(configOrPath),
+        configFile: configOrPath,
+      })
     : { config: configOrPath }
 
   assertsRocketConfig(config)
@@ -296,6 +296,9 @@ export async function parseRocketConfig(configOrPath: RocketConfig | string, opt
 }
 
 export function assertsRocketConfig(config: UserInputConfig | RocketConfig): asserts config is RocketConfig {
+  if (!config || typeof config !== 'object' || Array.isArray(config))
+    throw new Error('Invalid RocketConfig: expected an object.')
+
   // Validate parameters array
   if (config.parameters) {
     if (!Array.isArray(config.parameters))

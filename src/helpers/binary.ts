@@ -94,12 +94,9 @@ export async function extractRocketConfigFromUint8(uint8: Uint8Array): Promise<R
     unzipper.register(UnzipInflate)
     unzipper.push(uint8, true)
 
-    // Set a timeout to handle cases where the file might not be found
-    setTimeout(() => {
-      if (!configFound) {
-        reject(new Error('No rocket config found in the archive'))
-      }
-    }, 300)
+    // UnzipInflate processes the final chunk synchronously.
+    if (!configFound)
+      reject(new Error('No rocket config found in the archive'))
   })
 }
 
