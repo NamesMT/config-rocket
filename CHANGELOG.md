@@ -1,6 +1,25 @@
 # Changelog
 
 
+## v0.6.5
+
+[compare changes](https://github.com/namesmt/config-rocket/compare/v0.6.4...v0.6.5)
+
+### 🩹 Fixes
+
+- Reject invalid config documents and remove archive lookup delay ([c8610d6](https://github.com/namesmt/config-rocket/commit/c8610d6))
+- Build API docs with locked TypeDoc and relative TypeScript paths ([0432f95](https://github.com/namesmt/config-rocket/commit/0432f95))
+- Validate pack destinations, preserve binary assets and report hash failures ([b40fce2](https://github.com/namesmt/config-rocket/commit/b40fce2))
+- Validate packed entry points across npm 11 and 12 ([0a02bd5](https://github.com/namesmt/config-rocket/commit/0a02bd5))
+
+### 🤖 CI
+
+- Validate release contents and publish from a manual workflow ([f5f60eb](https://github.com/namesmt/config-rocket/commit/f5f60eb))
+
+### ❤️ Contributors
+
+- Trung Dang ([@NamesMT](https://github.com/NamesMT))
+
 ## v0.6.4
 
 [compare changes](https://github.com/namesmt/config-rocket/compare/v0.6.3...v0.6.4)
