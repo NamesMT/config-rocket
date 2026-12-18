@@ -61,8 +61,8 @@
     "build": "unbuild",
     "docs:build": "typedoc src/index.ts --out docs",
     "release": "pnpm dlx changelogen@latest --release --push --publish",
-    "prepare": "simple-git-hooks",
-    "prepublishOnly": "pnpm run build"
+    "prepare": "simple-git-hooks 1>&2",
+    "prepack": "pnpm run build 1>&2"
   },
   "dependencies": {
     "citty": "^0.1.6",
@@ -85,6 +85,7 @@
     "confbox": "^0.2.4",
     "eslint": "^9.39.5",
     "lint-staged": "^16.4.0",
+    "semver": "^7.8.6",
     "simple-git-hooks": "^2.14.0",
     "tsx": "^4.23.16",
     "typedoc": "^0.28.20",
