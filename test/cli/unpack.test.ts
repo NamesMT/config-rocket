@@ -19,7 +19,8 @@ vi.mock('node:fs/promises', async (importOriginal) => {
     mkdtemp: vi.fn().mockResolvedValue('/tmp/config-rocket-mock123'),
   }
 })
-vi.mock('~/helpers/fs', () => ({
+vi.mock('~/helpers/fs', async importOriginal => ({
+  ...await importOriginal<typeof import('~/helpers/fs')>(),
   fileOutput: vi.fn().mockResolvedValue(undefined),
 }))
 vi.mock('~/rocket/assemble', () => ({

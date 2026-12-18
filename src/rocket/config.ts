@@ -4,7 +4,8 @@ import { readFile } from 'node:fs/promises'
 import { objectPick, replaceMap } from '@namesmt/utils'
 import { loadConfig } from 'c12'
 import { consola } from 'consola'
-import { dirname, resolve } from 'pathe'
+import { dirname } from 'pathe'
+import { outputPath } from '~/helpers/output-path'
 
 export interface RocketConfigParameter {
   id: string
@@ -613,6 +614,6 @@ export async function supplyFuelAsInstructed<S>(
   fuelDir: string,
   supplyFn: (args: { subject: S, resolveFuelContent: (fuelName: string) => Promise<string> }) => Promise<S>,
 ): Promise<S> {
-  const resolveFuelContent = (fuelName: string) => readFile(resolve(fuelDir, fuelName), 'utf8')
+  const resolveFuelContent = async (fuelName: string) => readFile(await outputPath(fuelDir, fuelName), 'utf8')
   return await supplyFn({ subject, resolveFuelContent })
 }

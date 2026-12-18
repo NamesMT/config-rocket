@@ -1,6 +1,7 @@
 import type { BinaryToTextEncoding } from 'node:crypto'
 import { createHash } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { createReadStream } from 'node:fs'
+import process from 'node:process'
 import { clearUndefined } from '@namesmt/utils'
 import { defineCommand } from 'citty'
 
@@ -47,13 +48,13 @@ export const hashCommand = defineCommand({
     }
 
     try {
-      const fileBuffer = await readFile(input)
-
       const hasher = createHash(algorithm)
-      hasher.update(fileBuffer)
+      for await (const chunk of createReadStream(input))
+        hasher.update(chunk)
       result.output = hasher.digest(outputFormat as BinaryToTextEncoding)
     }
     catch (e) {
+      process.exitCode = 1
       result.error = (e instanceof Error) ? e.message : String(e)
     }
 

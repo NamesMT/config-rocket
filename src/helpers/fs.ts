@@ -1,11 +1,16 @@
 import type { Hookable, Hooks } from 'hookable'
 import type { ReactiveArgs } from '~/types'
-import { Buffer } from 'node:buffer'
+import { Buffer, isUtf8 } from 'node:buffer'
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { defu } from 'defu'
 import { dirname, extname } from 'pathe'
 import { parse as yamlParse, stringify as yamlStringify } from 'yaml'
 import { logger } from './logger'
+
+/** Keep binary assets out of UTF-8 substitution and preserve text byte order marks. */
+export function decodeFile(bytes: Uint8Array): string | Uint8Array {
+  return isUtf8(bytes) && !bytes.includes(0) ? Buffer.from(bytes).toString('utf8') : bytes
+}
 
 export type FileOutputState = ReactiveArgs<{
   filePath: string
@@ -61,16 +66,17 @@ export interface FileOutputOptions {
  * @param data The data to write
  * @param options {@link FileOutputOptions}
  */
-export async function fileOutput(filePath: string, data: string, options?: FileOutputOptions) {
+export async function fileOutput(filePath: string, data: string | Uint8Array, options?: FileOutputOptions) {
   const {
     hookable,
     mergeContent,
   } = options ?? {}
 
   const mergeType = _fileMergeType(filePath)
+  const text = data instanceof Uint8Array ? Buffer.from(data).toString() : data
   const state: FileOutputState = {
     filePath,
-    data,
+    data: text,
     mergeType,
     isValidFileToMerge: mergeContent === true || (mergeContent === 'deep' && mergeType !== 'concat'),
   }
@@ -147,7 +153,7 @@ export async function fileOutput(filePath: string, data: string, options?: FileO
   }
 
   // Write the file
-  return await writeFile(state.filePath, state.data)
+  return await writeFile(state.filePath, state.data === text ? data : state.data)
 }
 
 function _fileMergeType(filePath: string) {

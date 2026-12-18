@@ -59,6 +59,10 @@ npx config-rocket --repo="NamesMT/config-packs"
 # Nothing more, enjoy :)
 ```
 
+Install only packs you trust. Extraction checks file destinations before writing and skips directory markers. Keep archive and generated file paths relative to the output directory. Parent segments and existing links are rejected.
+
+Binary assets pass through without variable replacement. Use `config-rocket hash archive.zip` for a streaming SHA-256 digest. Hash failures return a nonzero exit status.
+
 ### For creators
 
 * Generate a repo from [`config-packs-template`](https://github.com/NamesMT/config-packs-template)

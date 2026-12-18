@@ -6,8 +6,9 @@ import { readFile } from 'node:fs/promises'
 import { replaceMap } from '@namesmt/utils'
 import { resolve } from 'pathe'
 import { glob } from 'tinyglobby'
-import { fileOutput } from '~/helpers/fs'
+import { decodeFile, fileOutput } from '~/helpers/fs'
 import { logger } from '~/helpers/logger'
+import { outputPath } from '~/helpers/output-path'
 import { parseRocketConfig, supplyFuel, supplyFuelToResolvedFilesBuilder } from './config'
 
 export interface RocketAssembleHooks extends Hooks {
@@ -97,7 +98,7 @@ export async function simpleRocketAssemble(options: SimpleRocketAssembleOptions)
       const resolveFileContent = async () => {
         switch (file.source) {
           case 'frame':
-            return await readFile(resolve(frameDir!, file.filePath), { encoding: 'utf8' })
+            return decodeFile(await readFile(resolve(frameDir!, file.filePath)))
           case 'filesBuilder':
             return file.content!
           default:
@@ -107,6 +108,12 @@ export async function simpleRocketAssemble(options: SimpleRocketAssembleOptions)
 
       const fileContent = await resolveFileContent()
 
+      const destination = await outputPath(outDir, filePath)
+      if (typeof fileContent !== 'string') {
+        await fileOutput(destination, fileContent, { hookable })
+        continue
+      }
+
       let fileContentFinal = fileContent
       let fileContentMirror = ''
       do {
@@ -114,7 +121,7 @@ export async function simpleRocketAssemble(options: SimpleRocketAssembleOptions)
         fileContentFinal = replaceMap(fileContentMirror, variables)
       } while (fileContentFinal !== fileContentMirror)
 
-      await fileOutput(resolve(outDir, filePath), fileContentFinal, { hookable, mergeContent: 'deep' })
+      await fileOutput(destination, fileContentFinal, { hookable, mergeContent: 'deep' })
     }
   }
 

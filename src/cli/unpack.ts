@@ -6,12 +6,12 @@ import type { ParseRocketConfigHooks } from '~/rocket/config'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { consola } from 'consola'
-import { strFromU8 } from 'fflate'
 import { join, resolve } from 'pathe'
 import { unzipAsync } from '~/helpers/binary'
 import { assertsBinarySha256 } from '~/helpers/crypto'
-import { fileOutput } from '~/helpers/fs'
+import { decodeFile, fileOutput } from '~/helpers/fs'
 import { logger } from '~/helpers/logger'
+import { outputPath } from '~/helpers/output-path'
 import { rocketAssemble } from '~/rocket/assemble'
 
 export interface RocketUnpackHooks extends Hooks {
@@ -84,10 +84,16 @@ export async function unpackFromUint8(uint8: Uint8Array, options?: UnpackOptions
         throw new Error('Invalid config pack: "rocket.config.json5" not found.')
     }
 
+    const files = []
     for (const [key, value] of Object.entries(unzipped)) {
+      if (key.endsWith('/') || key.endsWith('\\'))
+        continue
+      files.push({ path: await outputPath(isRocketAssembly ? tmpDir : cwd, key), value })
+    }
+    for (const { path, value } of files) {
       await fileOutput(
-        isRocketAssembly ? join(tmpDir, key) : join(cwd, key),
-        strFromU8(value),
+        path,
+        decodeFile(value),
         isRocketAssembly ? undefined : { hookable },
       )
     }
