@@ -623,7 +623,7 @@ export async function supplyFuelToResolvedFilesBuilder(resolvedFilesBuilder: Rec
   return await supplyFuelAsInstructed(resolvedFilesBuilder, fuelDir, async ({ subject, resolveFuelContent }) => {
     const fueledFilesBuilder: Record<string, { filePath: string, content: string }> = Object.create(null)
     for (const [key, value] of Object.entries(subject)) {
-      if (typeof value.content.startsWith('fuel:')) {
+      if (value.content.startsWith('fuel:')) {
         const referencedFuelName = value.content.slice(5)
         const fuelContent = await resolveFuelContent(referencedFuelName)
         fueledFilesBuilder[key] = { filePath: value.filePath, content: fuelContent }
