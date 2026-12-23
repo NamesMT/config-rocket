@@ -1,3 +1,6 @@
+> [!WARNING]
+> **No longer maintained.** 0.6.6 is the final release. Older versions can run code from a pack while installing it, so do not use them.
+
 <div align="center">
 
 <h1>Config Rocket</h1>
@@ -52,7 +55,7 @@
 ### For users
 
 ```sh
-npx config-rocket --repo="NamesMT/config-packs"
+npx config-rocket --repo="owner/repo"
 # Or by url: `npx config-rocket --url=https://direct.url/to-config.zip`
 
 # Interactively configure the installation parameters (if any)
@@ -69,8 +72,7 @@ Binary assets pass through without variable replacement. Use `config-rocket hash
 
 ### For creators
 
-* Generate a repo from [`config-packs-template`](https://github.com/NamesMT/config-packs-template)
-  * It's a template to create your own `config packs` for `config-rocket` ecosystem.
+* Start from a copy of [`config-packs-template`](https://github.com/NamesMT/config-packs-template), which is archived.
 * Start shipping!
 
 Bundling and local assembly load your own `rocket.config.ts`, which runs as code. Only point them at configs you trust. To assemble a downloaded pack yourself, pass the result of `parsePackedRocketConfig` as `rocketConfig`.
