@@ -1,5 +1,5 @@
 > [!WARNING]
-> **No longer maintained.** 0.6.6 is the final release. Older versions can run code from a pack while installing it, so do not use them.
+> **No longer maintained.** 0.6.6 is the final release.
 
 <div align="center">
 
