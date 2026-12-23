@@ -97,7 +97,7 @@ export async function simpleRocketAssemble(options: SimpleRocketAssembleOptions)
     for (const file of files) {
       let _skipFlag: string | undefined
       function skipFile(reason?: string) {
-        _skipFlag = _skipFlag ?? reason
+        _skipFlag ??= reason || 'no reason given'
       }
 
       let filePath = file.filePath

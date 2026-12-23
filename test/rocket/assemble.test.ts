@@ -157,6 +157,33 @@ describe('simpleRocketAssemble', () => {
     await expect(stat(join(outDir, skipFilePath))).rejects.toThrow('ENOENT')
   })
 
+  it('should skip a file when skipFile is called without a reason', async () => {
+    // Arrange: Create hook that skips a specific file
+    const hookable = createHooks<RocketAssembleHooks>()
+    const keepFilePath = 'keep_me.txt'
+    const skipFilePath = 'skip_me.txt'
+
+    hookable.hook('onFrameFile', (args) => {
+      if (args.filePath === skipFilePath) {
+        args.skipFile()
+      }
+    })
+
+    await writeFile(join(frameDir, keepFilePath), 'Keep this content')
+    await writeFile(join(frameDir, skipFilePath), 'Skip this content')
+
+    // Act: Run the assemble function
+    await simpleRocketAssemble({
+      frameDir,
+      outDir,
+      hookable,
+    })
+
+    // Assert: Check if the correct file was skipped
+    await expect(stat(join(outDir, keepFilePath))).resolves.toBeDefined()
+    await expect(stat(join(outDir, skipFilePath))).rejects.toThrow('ENOENT')
+  })
+
   it('should handle nested directories and dotfiles', async () => {
     // Arrange: Create nested structure and dotfile
     const dotfilePath = '.dotfile'
