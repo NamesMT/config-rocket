@@ -1,6 +1,6 @@
 import type { AddressInfo } from 'node:net'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { strToU8, zipSync } from 'fflate'
@@ -114,6 +114,15 @@ describe('pack installation treats the config as data', () => {
     expect(polluted).toBe(false)
     expect(await note()).toBe('constructor')
     expect(await readFile(join(cwd, 'built.txt'), 'utf8')).toBe('built')
+  })
+
+  it.each(['.git/config', 'nested/.GIT/hooks/post-checkout', '.git./config', 'GIT~1/config', '.g\u200Cit/config', '.git\uFEFF/config'])('rejects output to Git metadata: %s', async (name) => {
+    await expect(install({ 'rocket.config.json5': '{}', [`frame/${name}`]: 'x' })).rejects.toThrow('Invalid output path')
+    await expect(install({
+      'rocket.config.json5': JSON.stringify({ filesBuildResolver: { file: { filePath: name, content: 'fuel:x' } } }),
+      'fuel/x': 'x',
+    })).rejects.toThrow('Invalid output path')
+    expect(existsSync(cwd) ? await readdir(cwd) : []).not.toContain(name.split('/')[0])
   })
 
   it('still bundles a local TypeScript config with layers', async () => {

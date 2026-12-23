@@ -61,7 +61,7 @@ npx config-rocket --repo="NamesMT/config-packs"
 
 Install only packs you trust, and use 0.6.6 or later: earlier versions could run code from a pack during installation. A pack that uses `extends` is rejected. Bundle it with `bundleConfigPack`, which merges the layers.
 
-Extraction checks file destinations before writing and skips directory markers. Keep archive and generated file paths relative to the output directory. Parent segments and existing links are rejected.
+Extraction checks file destinations before writing and skips directory markers. Keep archive and generated file paths relative to the output directory. Parent segments, existing links and `.git` paths are rejected.
 
 Binary assets pass through without variable replacement. Use `config-rocket hash archive.zip` for a streaming SHA-256 digest. Hash failures return a nonzero exit status.
 
