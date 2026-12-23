@@ -1,5 +1,5 @@
 import type { Hookable, Hooks } from 'hookable'
-import type { ParseRocketConfigHooks } from './config'
+import type { ParseRocketConfigHooks, RocketConfig } from './config'
 import type { FileOutputHooks } from '~/helpers/fs'
 import type { ReactiveArgs } from '~/types'
 import { readFile } from 'node:fs/promises'
@@ -139,11 +139,13 @@ export async function simpleRocketAssemble(options: SimpleRocketAssembleOptions)
 
 export interface RocketAssembleOptions {
   /**
-   * Path to the rocket config file.
+   * The rocket config, or the path to a config file you trust.
+   *
+   * A path (including the default) may evaluate JS/TS. For a downloaded pack, pass the result of `parsePackedRocketConfig`.
    *
    * @default `rocket.config.ts` in parent of `frameDir`.
    */
-  rocketConfig?: string
+  rocketConfig?: RocketConfig | string
 
   /**
    * Path to the rocket frame directory.
@@ -178,12 +180,12 @@ export async function rocketAssemble(options: RocketAssembleOptions) {
     hookable,
   } = options
 
-  const rocketConfigPath = rocketConfig ?? (frameDir && resolve(frameDir, '../rocket.config'))
+  const configOrPath = rocketConfig ?? (frameDir && resolve(frameDir, '../rocket.config'))
 
-  if (!rocketConfigPath)
+  if (!configOrPath)
     throw new Error('`rocketConfig` is required when `frameDir` is not specified')
 
-  const { resolvedVariables, resolvedExcludes, resolvedFilesBuilder } = await parseRocketConfig(rocketConfigPath, { hookable })
+  const { resolvedVariables, resolvedExcludes, resolvedFilesBuilder } = await parseRocketConfig(configOrPath, { hookable })
 
   await simpleRocketAssemble({
     frameDir,

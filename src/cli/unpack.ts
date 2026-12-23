@@ -2,7 +2,7 @@ import type { Unzipped } from 'fflate'
 import type { Hookable, Hooks } from 'hookable'
 import type { FileOutputHooks } from '~/helpers/fs'
 import type { RocketAssembleHooks } from '~/rocket/assemble'
-import type { ParseRocketConfigHooks } from '~/rocket/config'
+import type { ParseRocketConfigHooks, RocketConfig } from '~/rocket/config'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { consola } from 'consola'
@@ -13,6 +13,7 @@ import { decodeFile, fileOutput } from '~/helpers/fs'
 import { logger } from '~/helpers/logger'
 import { outputPath } from '~/helpers/output-path'
 import { rocketAssemble } from '~/rocket/assemble'
+import { parsePackedRocketConfig } from '~/rocket/config'
 
 export interface RocketUnpackHooks extends Hooks {
   onExtract: (props: {
@@ -58,7 +59,7 @@ export async function unpackFromUint8(uint8: Uint8Array, options?: UnpackOptions
     await assertsBinarySha256(configPackBuffer, sha256)
 
   logger.start('Extracting archive...')
-  let isRocketAssembly = true
+  let rocketConfig: RocketConfig | undefined
   let nonAssemblyContinue = typeof nonAssemblyBehavior === 'boolean' ? nonAssemblyBehavior : null
   const tmpDir = await mkdtemp(join(tmpdir(), 'config-rocket-'))
     // If for some reason we don't have permission to write to os temp dir, fallback to cwd
@@ -70,9 +71,10 @@ export async function unpackFromUint8(uint8: Uint8Array, options?: UnpackOptions
     if (hookable)
       await hookable.callHook('onExtract', { unzipped })
 
-    if (!unzipped['rocket.config.json5']) {
-      isRocketAssembly = false
-
+    if (unzipped['rocket.config.json5']) {
+      rocketConfig = parsePackedRocketConfig(unzipped['rocket.config.json5'])
+    }
+    else {
       if (typeof nonAssemblyContinue !== 'boolean' && nonAssemblyBehavior === 'prompt') {
         nonAssemblyContinue = await consola.prompt(
           'Archive is not a valid rocket config pack, do you want to continue extract anyway?',
@@ -88,20 +90,21 @@ export async function unpackFromUint8(uint8: Uint8Array, options?: UnpackOptions
     for (const [key, value] of Object.entries(unzipped)) {
       if (key.endsWith('/') || key.endsWith('\\'))
         continue
-      files.push({ path: await outputPath(isRocketAssembly ? tmpDir : cwd, key), value })
+      files.push({ path: await outputPath(rocketConfig ? tmpDir : cwd, key), value })
     }
     for (const { path, value } of files) {
       await fileOutput(
         path,
         decodeFile(value),
-        isRocketAssembly ? undefined : { hookable },
+        rocketConfig ? undefined : { hookable },
       )
     }
     logger.success('Extracted successfully.')
 
-    if (isRocketAssembly) {
+    if (rocketConfig) {
       logger.start('Assembling the config according to `rocketConfig`...')
       await rocketAssemble({
+        rocketConfig,
         frameDir: join(tmpDir, 'frame'),
         fuelDir: join(tmpDir, 'fuel'),
         outDir: cwd,

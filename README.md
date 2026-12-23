@@ -31,8 +31,8 @@
 
 ### `CR` for users:
   + **Cross-platform** 🪟🍏🐧
-  + **Easy, interactive, safe install** of any `config pack` and zip archives, whether its a public one shared by your friend, or your own, privately-stored.
-    + `config-rocket` does not allow any code execution, so the installation of a `config pack` is safe, but you should verify that the archive contains the files that you expect.
+  + **Easy, interactive install** of any `config pack` and zip archives, whether its a public one shared by your friend, or your own, privately-stored.
+    + Installing reads `rocket.config.json5` as data and does not run code from the pack. The installed files are still the pack author's: review them before you run or open the project, since files such as `package.json` or editor and tool configs can run commands later.
 
 ### `CR` for creators:
   + **Config type-safety**: `config-rocket` is powered by `Typescript (TS)`, and provides type-safety, autocompletion, typedoc documentation right in your IDE while crafting your configs.
@@ -59,7 +59,9 @@ npx config-rocket --repo="NamesMT/config-packs"
 # Nothing more, enjoy :)
 ```
 
-Install only packs you trust. Extraction checks file destinations before writing and skips directory markers. Keep archive and generated file paths relative to the output directory. Parent segments and existing links are rejected.
+Install only packs you trust, and use 0.6.6 or later: earlier versions could run code from a pack during installation. A pack that uses `extends` is rejected. Bundle it with `bundleConfigPack`, which merges the layers.
+
+Extraction checks file destinations before writing and skips directory markers. Keep archive and generated file paths relative to the output directory. Parent segments and existing links are rejected.
 
 Binary assets pass through without variable replacement. Use `config-rocket hash archive.zip` for a streaming SHA-256 digest. Hash failures return a nonzero exit status.
 
@@ -68,6 +70,8 @@ Binary assets pass through without variable replacement. Use `config-rocket hash
 * Generate a repo from [`config-packs-template`](https://github.com/NamesMT/config-packs-template)
   * It's a template to create your own `config packs` for `config-rocket` ecosystem.
 * Start shipping!
+
+Bundling and local assembly load your own `rocket.config.ts`, which runs as code. Only point them at configs you trust. To assemble a downloaded pack yourself, pass the result of `parsePackedRocketConfig` as `rocketConfig`.
 
 ## Releasing
 
@@ -90,7 +94,7 @@ For an interrupted upload, check the exact version on npm and any pending approv
 This project is similar to `cookiecutter` (I didn't know of it's existence while creating `config-rocket`).
 
 But I'm proud to say that in the current early stage, `config-rocket` can pretty much match the functionalities of `cookiecutter`, with some notes/feats:
-  + Targets for broader adaptation and safety, no script execution from config packs.
+  + Targets for broader adaptation and safety, no script execution from config packs during installation.
   + Provides development toolings and type-safety.
   + For serious creators / communities, it's more flexible and easier to create your own extends of `config-rocket` with more rules and features, you are in FULL POWER of using the inner toolings to control/build the FULL PROCESS: CLI invoke, fetching, unpack, assemble,...
 

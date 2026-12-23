@@ -1,8 +1,10 @@
 import type { UserInputConfig } from 'c12'
 import type { Hookable, Hooks } from 'hookable'
+import { Buffer } from 'node:buffer'
 import { readFile } from 'node:fs/promises'
 import { objectPick, replaceMap } from '@namesmt/utils'
 import { loadConfig } from 'c12'
+import { parseJSON5 } from 'confbox'
 import { consola } from 'consola'
 import { dirname } from 'pathe'
 import { outputPath } from '~/helpers/output-path'
@@ -186,6 +188,28 @@ export function defineRocketConfig<RC extends RocketConfig>(config: RC): RC {
   return config
 }
 
+/**
+ * Parses the config of a downloaded pack strictly as data.
+ *
+ * Never use {@link loadRocketConfig} for this: it evaluates modules and follows config layers.
+ */
+export function parsePackedRocketConfig(bytes: Uint8Array): RocketConfig {
+  try {
+    const config = parseJSON5<any>(Buffer.from(bytes).toString('utf8'))
+    assertsRocketConfig(config)
+    // Bundling already merges layers, so ignoring this key would install an incomplete pack.
+    if ('extends' in config)
+      throw new Error('"extends" is not supported in a config pack.')
+    return config
+  }
+  catch (error) {
+    throw new Error(`Invalid config pack: ${(error as Error).message}`, { cause: error })
+  }
+}
+
+/**
+ * Loads a config you trust, for authoring and bundling. A path may evaluate JS/TS and follow `extends`.
+ */
 export async function loadRocketConfig(configOrPath: RocketConfig | string) {
   const { config } = typeof configOrPath === 'string'
     ? await loadConfig({
@@ -247,7 +271,8 @@ export async function parseRocketConfig(configOrPath: RocketConfig | string, opt
 
   const config = await loadRocketConfig(configOrPath)
 
-  const resolvedParameters: Record<string, string | boolean> = {}
+  // Keys come from the pack, so the maps have no prototype to read from or write to.
+  const resolvedParameters: Record<string, string | boolean> = Object.create(null)
   for (const parameter of config.parameters ?? []) {
     if (hookable)
       await hookable.callHook('onParameter', { parameter, resolvedParameters })
@@ -257,7 +282,7 @@ export async function parseRocketConfig(configOrPath: RocketConfig | string, opt
 
   const _injectPossibleParameter = (result: string) => result in resolvedParameters ? String(resolvedParameters[result]) : result
 
-  const resolvedVariables: Record<string, RocketResolvableString> = {}
+  const resolvedVariables: Record<string, RocketResolvableString> = Object.create(null)
   for (const variableResolver of Object.entries(config.variablesResolver ?? {})) {
     if (hookable)
       await hookable.callHook('onVariableResolver', { variableResolver, resolvedVariables })
@@ -269,7 +294,7 @@ export async function parseRocketConfig(configOrPath: RocketConfig | string, opt
     )
   }
 
-  const resolvedFilesBuilder: Record<string, { filePath: string, content: RocketResolvableString }> = {}
+  const resolvedFilesBuilder: Record<string, { filePath: string, content: RocketResolvableString }> = Object.create(null)
   for (const fileBuildResolver of Object.entries(config.filesBuildResolver ?? {})) {
     if (hookable)
       await hookable.callHook('onFileBuildResolver', { fileBuildResolver, resolvedFilesBuilder })
@@ -283,7 +308,7 @@ export async function parseRocketConfig(configOrPath: RocketConfig | string, opt
     resolvedFilesBuilder[builderKey].content = _injectPossibleParameter(resolvedFilesBuilder[builderKey].content)
   }
 
-  const resolvedExcludes: Record<string, boolean> = {}
+  const resolvedExcludes: Record<string, boolean> = Object.create(null)
   for (const excludeResolver of Object.entries(config.excludesResolver ?? {})) {
     if (hookable)
       await hookable.callHook('onExcludeResolver', { excludeResolver, resolvedExcludes })
@@ -576,7 +601,7 @@ export function assertsRocketResolvable(resolvable: RocketResolvable): asserts r
  */
 export async function supplyFuel(variables: Record<string, string>, fuelDir: string): Promise<Record<string, string>> {
   return await supplyFuelAsInstructed(variables, fuelDir, async ({ subject, resolveFuelContent }) => {
-    const fueledVariables: Record<string, string> = {}
+    const fueledVariables: Record<string, string> = Object.create(null)
     for (const key in subject) {
       if (subject[key].startsWith('fuel:')) {
         const referencedFuelName = subject[key].slice(5)
@@ -596,7 +621,7 @@ export async function supplyFuel(variables: Record<string, string>, fuelDir: str
  */
 export async function supplyFuelToResolvedFilesBuilder(resolvedFilesBuilder: Record<string, { filePath: string, content: RocketResolvableString }>, fuelDir: string) {
   return await supplyFuelAsInstructed(resolvedFilesBuilder, fuelDir, async ({ subject, resolveFuelContent }) => {
-    const fueledFilesBuilder: Record<string, { filePath: string, content: string }> = {}
+    const fueledFilesBuilder: Record<string, { filePath: string, content: string }> = Object.create(null)
     for (const [key, value] of Object.entries(subject)) {
       if (typeof value.content.startsWith('fuel:')) {
         const referencedFuelName = value.content.slice(5)

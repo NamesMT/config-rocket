@@ -120,6 +120,7 @@ describe('unpackFromUrl', () => {
     expect(logger.success).toHaveBeenCalledWith('Extracted successfully.')
     expect(logger.start).toHaveBeenCalledWith('Assembling the config according to `rocketConfig`...')
     expect(rocketAssemble).toHaveBeenCalledWith({
+      rocketConfig: { name: 'test-pack' },
       frameDir: `${expectedTmpDir}/frame`,
       fuelDir: `${expectedTmpDir}/fuel`,
       outDir: resolve(),
