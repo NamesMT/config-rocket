@@ -1,6 +1,28 @@
 # Changelog
 
 
+## v0.6.6
+
+[compare changes](https://github.com/NamesMT/config-rocket/compare/v0.6.5...v0.6.6)
+
+### 🩹 Fixes
+
+- Match npm provenance casing and allow verified publish-only retries ([f440da7](https://github.com/NamesMT/config-rocket/commit/f440da7))
+- Read installed pack configs strictly as data ([146e524](https://github.com/NamesMT/config-rocket/commit/146e524))
+- Reject pack output inside Git metadata directories ([7aff7a7](https://github.com/NamesMT/config-rocket/commit/7aff7a7))
+- Accept literal filesBuildResolver content ([d55fb65](https://github.com/NamesMT/config-rocket/commit/d55fb65))
+- Insert prompt answers exactly as typed ([a6a5ea8](https://github.com/NamesMT/config-rocket/commit/a6a5ea8))
+- Skip files when a hook calls skipFile without a reason ([18cadfa](https://github.com/NamesMT/config-rocket/commit/18cadfa))
+
+### 🤖 CI
+
+- Allow time for npm indexing and document manual retries ([a589b02](https://github.com/NamesMT/config-rocket/commit/a589b02))
+- Run release checks on pull requests and main with read-only permissions ([a1a46d4](https://github.com/NamesMT/config-rocket/commit/a1a46d4))
+
+### ❤️ Contributors
+
+- Trung Dang ([@NamesMT](https://github.com/NamesMT))
+
 ## v0.6.5
 
 [compare changes](https://github.com/namesmt/config-rocket/compare/v0.6.4...v0.6.5)
