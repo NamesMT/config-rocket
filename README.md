@@ -63,6 +63,8 @@ Install only packs you trust, and use 0.6.6 or later: earlier versions could run
 
 Extraction checks file destinations before writing and skips directory markers. Keep archive and generated file paths relative to the output directory. Parent segments, existing links and `.git` paths are rejected.
 
+Text answers are inserted exactly as typed. Inside strings in `.json` and `.jsonc` files they are escaped to keep the file valid. An answer cannot form part of a parameter or placeholder name, such as `{{TEXT_{{LANG}}}}`.
+
 Binary assets pass through without variable replacement. Use `config-rocket hash archive.zip` for a streaming SHA-256 digest. Hash failures return a nonzero exit status.
 
 ### For creators

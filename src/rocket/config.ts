@@ -2,12 +2,13 @@ import type { UserInputConfig } from 'c12'
 import type { Hookable, Hooks } from 'hookable'
 import { Buffer } from 'node:buffer'
 import { readFile } from 'node:fs/promises'
-import { objectPick, replaceMap } from '@namesmt/utils'
+import { objectPick } from '@namesmt/utils'
 import { loadConfig } from 'c12'
 import { parseJSON5 } from 'confbox'
 import { consola } from 'consola'
 import { dirname } from 'pathe'
 import { outputPath } from '~/helpers/output-path'
+import { AnswerTokens } from './answers'
 
 export interface RocketConfigParameter {
   id: string
@@ -273,39 +274,97 @@ export async function parseRocketConfig(configOrPath: RocketConfig | string, opt
 
   // Keys come from the pack, so the maps have no prototype to read from or write to.
   const resolvedParameters: Record<string, string | boolean> = Object.create(null)
+  const answers = new AnswerTokens()
+  const parameterTemplates: Record<string, { value: string | boolean, template: string }> = Object.create(null)
+  const promptIds = new Set<string>()
   for (const parameter of config.parameters ?? []) {
     if (hookable)
       await hookable.callHook('onParameter', { parameter, resolvedParameters })
 
-    resolvedParameters[parameter.id] = resolvedParameters[parameter.id] ?? await resolveParameter(parameter, resolvedParameters)
+    const preset = resolvedParameters[parameter.id]
+    const value = preset ?? await resolveParameter(parameter, resolvedParameters)
+
+    if (parameter.resolver.operation === 'prompt')
+      promptIds.add(parameter.id)
+    else if (preset === undefined && value)
+      parameterTemplates[parameter.id] = { value, template: toTemplate(parameter.resolver.resolvable) }
+
+    // Assigned last: until then a resolvable must not see its own value.
+    resolvedParameters[parameter.id] = value
   }
+
+  /** Reads the current value, since hooks may add or change any parameter at any time. */
+  function parameterTemplate(id: string): string | undefined {
+    const value = resolvedParameters[id]
+    if (value === undefined)
+      return undefined
+    if (parameterTemplates[id]?.value === value)
+      return parameterTemplates[id].template
+    return promptIds.has(id) && typeof value === 'string' ? answers.add(value) : String(value)
+  }
+
+  /** Mirrors the resolvers below, with tokens in place of the user's answers. */
+  function toTemplate(input: RocketResolvable<any> | string | boolean): string {
+    if (typeof input === 'boolean')
+      return String(input)
+    if (typeof input === 'string')
+      return parameterTemplate(input) ?? input
+
+    switch (input.type) {
+      case 'format':
+        return formatResult(input.result, toTemplate(input.a), toTemplate(input.b))
+      case '$or':
+        return toTemplate(resolveResolvableInput(input.a, resolvedParameters, true) ? input.a : input.b)
+      default:
+        return String(resolveRocketResolvable(input, resolvedParameters, true))
+    }
+  }
+
+  /** Counterpart of `_injectPossibleParameter`: a final result may itself name a parameter. */
+  function toFinalTemplate(input: RocketResolvable<any> | string): string {
+    const template = typeof input === 'string' ? input : toTemplate(input)
+    return parameterTemplate(template) ?? template
+  }
+
+  /** Fuel names need the real answer. A value the resolver did not produce came from a hook and is used as is. */
+  const pickTemplate = (value: string, resolved?: { value: string, template: string }) =>
+    resolved?.value === value && !resolved.template.startsWith('fuel:') ? resolved.template : value
 
   const _injectPossibleParameter = (result: string) => result in resolvedParameters ? String(resolvedParameters[result]) : result
 
   const resolvedVariables: Record<string, RocketResolvableString> = Object.create(null)
+  const variableTemplates: Record<string, { value: string, template: string }> = Object.create(null)
   for (const variableResolver of Object.entries(config.variablesResolver ?? {})) {
     if (hookable)
       await hookable.callHook('onVariableResolver', { variableResolver, resolvedVariables })
 
     const [variableName, resolverValue] = variableResolver
 
-    resolvedVariables[variableName] = _injectPossibleParameter(
-      resolvedVariables[variableName] ?? resolveVariable(resolverValue, resolvedParameters),
-    )
+    const preset = resolvedVariables[variableName]
+    const value = preset ?? resolveVariable(resolverValue, resolvedParameters)
+    resolvedVariables[variableName] = _injectPossibleParameter(value)
+    variableTemplates[variableName] = {
+      value: resolvedVariables[variableName],
+      template: value && toFinalTemplate(preset ?? resolverValue),
+    }
   }
 
   const resolvedFilesBuilder: Record<string, { filePath: string, content: RocketResolvableString }> = Object.create(null)
+  const contentTemplates: Record<string, { value: string, template: string }> = Object.create(null)
   for (const fileBuildResolver of Object.entries(config.filesBuildResolver ?? {})) {
     if (hookable)
       await hookable.callHook('onFileBuildResolver', { fileBuildResolver, resolvedFilesBuilder })
 
     const [builderKey, builderConfig] = fileBuildResolver
 
-    resolvedFilesBuilder[builderKey] = resolvedFilesBuilder[builderKey] ?? {
-      filePath: builderConfig.filePath,
-      content: resolveVariable(builderConfig.content, resolvedParameters), // Re-use resolveVariable logic
+    const preset = resolvedFilesBuilder[builderKey]
+    const value = preset ? preset.content : resolveVariable(builderConfig.content, resolvedParameters) // Re-use resolveVariable logic
+    resolvedFilesBuilder[builderKey] = preset ?? { filePath: builderConfig.filePath, content: value }
+    resolvedFilesBuilder[builderKey].content = _injectPossibleParameter(value)
+    contentTemplates[builderKey] = {
+      value: resolvedFilesBuilder[builderKey].content,
+      template: value && toFinalTemplate(preset ? value : builderConfig.content),
     }
-    resolvedFilesBuilder[builderKey].content = _injectPossibleParameter(resolvedFilesBuilder[builderKey].content)
   }
 
   const resolvedExcludes: Record<string, boolean> = Object.create(null)
@@ -318,7 +377,16 @@ export async function parseRocketConfig(configOrPath: RocketConfig | string, opt
     resolvedExcludes[excludeName] = resolvedExcludes[excludeName] ?? resolveExclude(resolverValue, resolvedParameters)
   }
 
-  return { config, resolvedParameters, resolvedVariables, resolvedExcludes, resolvedFilesBuilder }
+  // Read back from the resolved maps so additions and edits made by hooks are kept.
+  const templates = {
+    answers,
+    variables: Object.fromEntries(Object.entries(resolvedVariables).map(([name, value]) =>
+      [name, pickTemplate(value, variableTemplates[name])])),
+    filesBuilder: Object.fromEntries(Object.entries(resolvedFilesBuilder).map(([key, file]) =>
+      [key, { ...file, content: pickTemplate(file.content, contentTemplates[key]) }])),
+  }
+
+  return { config, resolvedParameters, resolvedVariables, resolvedExcludes, resolvedFilesBuilder, templates }
 }
 
 export function assertsRocketConfig(config: UserInputConfig | RocketConfig): asserts config is RocketConfig {
@@ -405,6 +473,11 @@ export function resolveResolvableInput<R extends RocketResolvable>(
   return resolveRocketResolvable(input, resolvedParameters, resultFallback) as InferResolvableResult<R> & {}
 }
 
+/** Fills both inputs in one pass, so a value containing `{b}` stays as typed. */
+function formatResult(result: string, a: string, b: string): string {
+  return result.replace(/\{([ab])\}/g, (_, input) => input === 'a' ? a : b)
+}
+
 export type InferResolvableResult<R extends RocketResolvable> = R extends RocketResolvable<infer T> ? T : never
 
 /**
@@ -421,10 +494,7 @@ export function resolveRocketResolvable<R extends RocketResolvable>(
 
   switch (resolvable.type) {
     case 'format': {
-      return replaceMap(resolvable.result as string, {
-        '{a}': String(valueA),
-        '{b}': String(valueB),
-      }) as InferResolvableResult<R>
+      return formatResult(resolvable.result as string, String(valueA), String(valueB)) as InferResolvableResult<R>
     }
     case '$or': {
       return (valueA || valueB) as InferResolvableResult<R>

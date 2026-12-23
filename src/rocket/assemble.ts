@@ -1,9 +1,10 @@
 import type { Hookable, Hooks } from 'hookable'
+import type { AnswerTokens } from './answers'
 import type { ParseRocketConfigHooks, RocketConfig } from './config'
 import type { FileOutputHooks } from '~/helpers/fs'
 import type { ReactiveArgs } from '~/types'
 import { readFile } from 'node:fs/promises'
-import { replaceMap } from '@namesmt/utils'
+import { escapeRegex } from '@namesmt/utils'
 import { resolve } from 'pathe'
 import { glob } from 'tinyglobby'
 import { decodeFile, fileOutput } from '~/helpers/fs'
@@ -46,10 +47,34 @@ export interface SimpleRocketAssembleOptions {
   outDir: string
 
   /**
+   * User answers referenced by tokens in `variables` and `filesBuilder`.
+   *
+   * @internal
+   */
+  answers?: AnswerTokens
+
+  /**
    * A hookable instance to hook into the rocket assemble (and related) process.
    */
   hookable?: Hookable<RocketAssembleHooks & FileOutputHooks>
 }
+
+/** Expand variables until the text settles. Values are inserted literally, not as replacement patterns. */
+function expandVariables(text: string, variables: Record<string, string>, filePath: string): string {
+  const replacements = Object.entries(variables).map(([name, value]) => [new RegExp(escapeRegex(name), 'g'), value] as const)
+
+  // Leaves room for long chains and for placeholder names that are themselves built from variables.
+  const maxPasses = 2 * replacements.length + 2
+  for (let pass = 0; pass < maxPasses; pass++) {
+    const previous = text
+    for (const [pattern, value] of replacements)
+      text = text.replace(pattern, () => value)
+    if (text === previous)
+      return text
+  }
+  throw new Error(`Cannot expand variables in "${filePath}": some of them refer to themselves.`)
+}
+
 export async function simpleRocketAssemble(options: SimpleRocketAssembleOptions) {
   const {
     frameDir,
@@ -57,6 +82,7 @@ export async function simpleRocketAssemble(options: SimpleRocketAssembleOptions)
     excludes = {},
     filesBuilder = {},
     outDir,
+    answers,
     hookable,
   } = options
 
@@ -114,12 +140,8 @@ export async function simpleRocketAssemble(options: SimpleRocketAssembleOptions)
         continue
       }
 
-      let fileContentFinal = fileContent
-      let fileContentMirror = ''
-      do {
-        fileContentMirror = fileContentFinal
-        fileContentFinal = replaceMap(fileContentMirror, variables)
-      } while (fileContentFinal !== fileContentMirror)
+      const expanded = expandVariables(fileContent, variables, filePath)
+      const fileContentFinal = answers?.insert(expanded, filePath) ?? expanded
 
       await fileOutput(destination, fileContentFinal, { hookable, mergeContent: 'deep' })
     }
@@ -185,13 +207,14 @@ export async function rocketAssemble(options: RocketAssembleOptions) {
   if (!configOrPath)
     throw new Error('`rocketConfig` is required when `frameDir` is not specified')
 
-  const { resolvedVariables, resolvedExcludes, resolvedFilesBuilder } = await parseRocketConfig(configOrPath, { hookable })
+  const { resolvedExcludes, templates } = await parseRocketConfig(configOrPath, { hookable })
 
   await simpleRocketAssemble({
     frameDir,
-    filesBuilder: fuelDir ? await supplyFuelToResolvedFilesBuilder(resolvedFilesBuilder, fuelDir) : resolvedFilesBuilder,
-    variables: fuelDir ? await supplyFuel(resolvedVariables, fuelDir) : resolvedVariables,
+    filesBuilder: fuelDir ? await supplyFuelToResolvedFilesBuilder(templates.filesBuilder, fuelDir) : templates.filesBuilder,
+    variables: fuelDir ? await supplyFuel(templates.variables, fuelDir) : templates.variables,
     excludes: resolvedExcludes,
+    answers: templates.answers,
     outDir,
     hookable,
   })
